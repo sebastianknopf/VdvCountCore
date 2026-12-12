@@ -124,7 +124,11 @@ class DefaultAdapter(BaseAdapter):
 
         run_through_door_id: str = os.getenv('VCC_VDV457_EXPORT_RUN_THROUGH_DOOR_ID', '0')
         for i, pce in enumerate(passenger_counting_events):
-            
+
+            if pce.is_run_through() and pce.stop is not None:
+                pce.latitude = pce.stop.latitude
+                pce.longitude = pce.stop.longitude
+
             # header for each PCE
             pce_xml = {
                 'HeaderCountingEvent': {

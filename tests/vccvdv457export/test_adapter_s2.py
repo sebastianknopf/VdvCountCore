@@ -137,6 +137,35 @@ class TestTransform:
         assert gnss['time']['Value'] == '08:00:20+00:00'
         assert gnss['date']['Value'] == '2025-01-01'
 
+    @pytest.mark.parametrize(('index', 'report_code'), [(0, 901), (2, 902)])
+    def test_run_through_position_is_nominal_after_validation(self, trip, index, report_code):
+        rows = trip_rows()
+        row = rows[index * 2]
+        row.update(door_id='0', end_timestamp=row['begin_timestamp'],
+                   pce_latitude=49.0, pce_longitude=10.0)
+        del rows[index * 2 + 1]
+
+        message, adapter = self.transform(trip, rows)
+
+        position = message['PassengerCountingEvent'][index]['GNSS']['GNSS_Point_Structure']
+        assert position['Latitude']['Degree']['Value'] == '48.0'
+        assert position['Longitude']['Degree']['Value'] == '9.0'
+        assert report_code in [report['log_code'] for report in adapter._reports]
+
+    @pytest.mark.parametrize(('door_id', 'end'), [('1', 0), ('0', 20)])
+    def test_non_run_through_position_remains_reported(self, trip, door_id, end):
+        rows = trip_rows()
+        rows[0].update(door_id=door_id, end_timestamp=rows[0]['begin_timestamp'] + end,
+                       pce_latitude=49.0, pce_longitude=10.0)
+        del rows[1]
+
+        message, adapter = self.transform(trip, rows)
+
+        position = message['PassengerCountingEvent'][0]['GNSS']['GNSS_Point_Structure']
+        assert position['Latitude']['Degree']['Value'] == '49.0'
+        assert position['Longitude']['Degree']['Value'] == '10.0'
+        assert 901 in [report['log_code'] for report in adapter._reports]
+
     def test_counts_are_exported_per_door(self, trip):
         rows = trip_rows(doors=('1', '2'), count_in=3, count_out=2)
 
